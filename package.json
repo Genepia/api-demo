@@ -1,0 +1,19 @@
+{
+  "name": "api-demo",
+  "version": "1.0.0",
+  "description": "API Demo para Proyecto Integrador UTN.BA - CI/CD en Entornos Hibridos",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "npm run test:unit && npm run test:e2e",
+    "test:unit": "node --test tests/unit/*.test.js",
+    "test:e2e": "node --test tests/e2e/*.test.js",
+    "test:smoke": "node tests/smoke/smoke.test.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

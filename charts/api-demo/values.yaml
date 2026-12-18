@@ -1,0 +1,8 @@
+replicaCount: 2
+image:
+  repository: ghcr.io/Genepia/api-demo
+  tag: sha-initial
+  pullPolicy: IfNotPresent
+service:
+  type: ClusterIP
+  port: 3000

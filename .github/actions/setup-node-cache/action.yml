@@ -1,0 +1,15 @@
+name: 'Setup Node con caché'
+description: 'Instala la versión de Node indicada y activa el caché de npm'
+inputs:
+  node-version:
+    description: 'Versión de Node.js a instalar'
+    required: true
+    default: '20.x'
+runs:
+  using: 'composite'
+  steps:
+    - name: Configurar Node.js ${{ inputs.node-version }}
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ inputs.node-version }}
+        cache: 'npm'

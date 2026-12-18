@@ -1,0 +1,115 @@
+name: Pipeline Corporativo End-to-End - api demo
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  testeo:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ['20.x', '22.x']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - run: npm install
+      - run: npm run test:unit
+      - run: npm run test:e2e
+
+  ci-build-scan:
+    needs: testeo
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    outputs:
+      image_tag: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: type=sha,format=short
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: ${{ steps.meta.outputs.tags }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Smoke Test
+        run: |
+          IMAGE_TAG="${{ steps.meta.outputs.tags }}"
+          docker run -d --name api-demo-smoke -p 3000:3000 "$IMAGE_TAG"
+          sleep 3
+          SMOKE_URL="http://127.0.0.1:3000/health" node tests/smoke/smoke.test.js
+          docker rm -f api-demo-smoke
+      - uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: ${{ steps.meta.outputs.tags }}
+          format: table
+          exit-code: '0'
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
+      - name: SBOM
+        run: |
+          docker run --rm aquasec/trivy:latest image --format spdx-json --output /tmp/sbom.spdx.json "${{ steps.meta.outputs.tags }}" || true
+          touch sbom.spdx.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom-api-demo
+          path: sbom.spdx.json
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: build-push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+      - uses: sigstore/cosign-installer@v3
+      - name: Firmar con Cosign
+        run: cosign sign --yes ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build-push.outputs.digest }}
+
+  cd-gitops-update:
+    needs: ci-build-scan
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment: produccion
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "Deploy api demo - DB_HOST=${{ vars.DB_HOST }}"
+      - run: |
+          NEW_TAG="${{ needs.ci-build-scan.outputs.image_tag }}"
+          sed -i "s/tag: .*/tag: $NEW_TAG/" charts/api-demo/values.yaml
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add charts/api-demo/values.yaml
+          git commit -m "chore(gitops): update image tag to $NEW_TAG [skip ci]" || true
+          git push

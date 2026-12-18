@@ -1,0 +1,18 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: salonapi-produccion
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Genepia/api-demo.git
+    targetRevision: main
+    path: charts/api-demo
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: produccion
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

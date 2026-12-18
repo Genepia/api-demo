@@ -1,5 +1,5 @@
 name: 'Setup Node con caché'
-description: 'Instala la versión de Node indicada y activa el caché de npm'
+description: 'Instala la versión de Node indicada y activa el caché de npm si existe lockfile'
 inputs:
   node-version:
     description: 'Versión de Node.js a instalar'
@@ -12,4 +12,11 @@ runs:
       uses: actions/setup-node@v4
       with:
         node-version: ${{ inputs.node-version }}
-        cache: 'npm'
+    - name: Restaurar caché de npm (si hay package-lock.json)
+      uses: actions/cache@v4
+      if: hashFiles('**/package-lock.json') != ''
+      with:
+        path: ~/.npm
+        key: ${{ runner.os }}-node-${{ inputs.node-version }}-${{ hashFiles('**/package-lock.json') }}
+        restore-keys: |
+          ${{ runner.os }}-node-${{ inputs.node-version }}-

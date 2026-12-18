@@ -1,0 +1,34 @@
+name: Ejemplo Híbrido OIDC y Self-Hosted (Referencia)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy-eks-oidc:
+    runs-on: ubuntu-latest
+    environment: produccion
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar credenciales AWS vía OIDC (ejemplo)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - name: Verificar variable de entorno protegida
+        run: echo "DB_HOST configurado: ${{ vars.DB_HOST }}"
+
+  deploy-rancher-self-hosted:
+    needs: deploy-eks-oidc
+    runs-on: [self-hosted, docker-builder]
+    steps:
+      - name: Ejecutar despliegue interno (ejemplo)
+        run: |
+          echo "Runner interno listo para red privada / Rancher"
+          hostname

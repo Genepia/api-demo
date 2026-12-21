@@ -18,7 +18,7 @@ jobs:
       image-name: ${{ github.repository }}
       node-version: '20'
     secrets:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   despliegue-simulado:
     needs: ci-centralizado

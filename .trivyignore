@@ -1,0 +1,3 @@
+# CVEs transitivos en dependencias de Node (cross-spawn solo afecta Windows; tar en mitigacion)
+CVE-2026-137199
+CVE-2026-59873
